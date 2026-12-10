@@ -15,13 +15,56 @@ macOS Local Bridge adapters.
 - Optional AUv2/VST3 and Qt applications, plus a React/AudioWorklet web app
 - Loopback-only web/plugin IPC with automatic CoreMIDI endpoints for Logic
 
-## Build the core
+## Build and install
 
 ```sh
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
-cmake --build build --parallel
-ctest --test-dir build --output-on-failure
+cmake --build build --config Release --parallel
+ctest --test-dir build -C Release --output-on-failure
+cmake --install build --config Release --prefix "$PWD/install"
 ```
+
+Use CMake 3.21 or newer for direct builds and a C++20 compiler.
+
+## Integrate the SDK
+
+In your application's CMake project:
+
+```cmake
+find_package(timecode 0.1 CONFIG REQUIRED)
+target_link_libraries(my_app PRIVATE timecode::core)
+```
+
+Set `CMAKE_PREFIX_PATH` to the install directory when configuring your app.
+To embed from source, use CMake `FetchContent` with a pinned tag or commit:
+
+```cmake
+include(FetchContent)
+FetchContent_Declare(timecode_toolkit
+  GIT_REPOSITORY https://github.com/cvadbooking/timecode-toolkit.git
+  GIT_TAG <release-tag-or-commit>
+)
+FetchContent_MakeAvailable(timecode_toolkit)
+target_link_libraries(my_app PRIVATE timecode::core)
+```
+
+See the [standalone CMake consumer](examples/cmake-consumer) and the
+[API guide](docs/API.md).
+
+## Run the standalone demos
+
+Generate two seconds of 25 fps LTC at 48 kHz using the installed CLI:
+
+```sh
+./install/bin/timecode_cli generate demo.wav 25 01:00:00:00 2
+```
+
+On Windows, run `install\bin\timecode_cli.exe` with the same arguments.
+For the browser demo, follow the [WebAssembly build and run guide](adapters/web).
+Choose **Browser** transport and the synchronized generator to try basic LTC
+generation without capture hardware or a daemon.
+
+## Build optional adapters
 
 Optional adapters are disabled by default:
 
@@ -57,3 +100,7 @@ bridge-enabled macOS AUv2 compiles and passes `auval`; the bridge HTTP,
 WebSocket, plug-in registry, React generator, and CoreMIDI endpoint creation
 have been exercised locally. Final Logic chase jitter measurements, code
 signing, notarization, and installer behavior remain release validation items.
+
+## License
+
+[MIT](LICENSE). Copyright 2026 Charles Van Alst Danner.

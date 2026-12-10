@@ -270,7 +270,7 @@ export class TimecodeController {
         this.source.connect(this.node);
       }
 
-      if ([route.midiInput, route.midiOutput].some(Boolean) && capabilities.webMidi) {
+      if ((route.midiInput || (route.midiOutput && config.midiOutputId)) && capabilities.webMidi) {
         const midi = await this.openMidi();
         midi.selectInput(route.midiInput ? config.midiInputId : "");
         midi.selectOutput(route.midiOutput ? config.midiOutputId : "");

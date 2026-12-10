@@ -11,12 +11,17 @@ isolation, or COOP/COEP headers.
 
 ## Requirements
 
-- Emscripten with C++20 support
-- Node.js and npm
-- Chromium-based browser for Web MIDI
+- Release build pins are Emscripten **6.0.6**, CMake **4.5.0**, Node.js
+  **22.17.1**, and npm **10.9.2**. Use the committed npm lockfile with `npm ci`.
+- Chromium for the release smoke test and Web MIDI
 - HTTPS in production; localhost is a secure context
-- IAC Driver buses for Logic MTC routing
-- BlackHole 2ch for Logic LTC routing
+- IAC Driver buses and BlackHole 2ch are optional devices for Logic loopback.
+
+The Browser transport's generator plays LTC through the default audio output.
+It can run without a microphone, MIDI device, or Local Bridge. LTC monitoring
+requires permission to capture audio. To route MTC to or from a device, use
+**Authorize / refresh devices** and select the MIDI port. The authorization
+button also requests microphone access to populate the audio device lists.
 
 Full Frame MTC requires Web MIDI SysEx permission. If denied, quarter-frame
 messages continue and Full Frame events are skipped with a visible warning.
@@ -26,12 +31,16 @@ output, or use Web MIDI. It receives structured status/MIDI over WebSocket and
 delegates generator timing to the daemon's native generator and CoreMIDI
 endpoint.
 
-## Build and run
+## Build and run the standalone demo
+
+Activate Emscripten 6.0.6 in your shell before configuring. With an existing
+emsdk checkout, run `./emsdk install 6.0.6`, `./emsdk activate 6.0.6`, and
+`source ./emsdk_env.sh` from that checkout. Put the pinned Node.js and CMake
+versions on `PATH` after activating emsdk. Run the following from the
+repository root with a fresh build directory.
 
 ```sh
-cd adapters/web
-npm ci
-cd ../..
+npm --prefix adapters/web ci
 
 emcmake cmake -S . -B build-web \
   -DCMAKE_BUILD_TYPE=Release \
@@ -43,8 +52,23 @@ cmake --build build-web --target timecode_web_bundle --parallel
 python3 -m http.server 8000 --directory build-web/adapters/web/dist
 ```
 
-Open <http://localhost:8000>. The CMake target first builds the React UI, then
-places the generated single-file Emscripten module and AudioWorklet beside it.
+If your Emscripten installation has a read-only cache, export
+`EM_CACHE="$PWD/build-web/emscripten-cache"` before the configure and build
+commands.
+
+Open <http://localhost:8000>, keep **Browser audio / Web MIDI** selected, choose
+**Synchronized LTC + MTC generator**, click **Start adapter**, then click
+**Start** in the Generator panel. The readout should advance and the audio meter
+should register a signal. LTC sounds like a loud buzz. Lower the system volume
+before starting. Click **Stop** in the Generator panel and then **Stop adapter**.
+
+Deploy or package the entire `build-web/adapters/web/dist` directory contents,
+including `index.html`, `assets/`, `audio-worklet.js`, and the single-file
+`timecode_wasm.js`. Include the repository license with the release bundle.
+The asset URLs are relative, so the same files serve at the site root or
+under `/timecode-toolkit/`. For a downloaded bundle, unpack it and serve the
+directory containing `index.html` with
+`python3 -m http.server 8000 --directory path/to/demo`.
 
 ## Local Bridge
 
@@ -97,11 +121,31 @@ and voice isolation.
 
 ## Tests
 
+From the repository root, after building the full CMake bundle:
+
 ```sh
-cd adapters/web
-npm test
-npm run build
+npm --prefix adapters/web test
+npm exec --prefix adapters/web -- playwright-core install chromium --only-shell
+npm --prefix adapters/web run test:browser
 ```
+
+On Linux CI, use `playwright-core install --with-deps chromium --only-shell`
+in the installation command to provision the browser's system libraries.
+The lockfile pins Playwright Core **1.56.1**, which installs Chromium Headless
+Shell **141.0.7390.37** (revision **1194**). Set `TIMECODE_WEB_DIST` to the
+absolute bundle directory if you configured CMake somewhere other than
+`build-web`. Set `TIMECODE_CHROMIUM_EXECUTABLE` to an absolute executable path
+to test a locally installed Chromium build.
+
+The browser smoke test serves the bundle over localhost at both `/` and
+`/timecode-toolkit/`. Each run starts with a fresh browser context, exercises
+the generator controls, checks for advancing timecode and nonzero output,
+decodes a one-second capture from the live generator using the bundled
+AudioWorklet in an offline audio context, and verifies stop and silence.
+It uses Chromium's silent audio sink so the Web Audio clock can run without
+an operating system audio device.
+The test fails if the generator requests microphone or MIDI permissions or
+opens a Local Bridge WebSocket.
 
 Browser permissions, IAC routing, BlackHole routing, and Logic chase behavior
 still require the manual loopback procedure in `docs/LOGIC_LOOPBACK.md`.

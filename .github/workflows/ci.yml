@@ -3,13 +3,17 @@ name: CI
 on:
   push:
   pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   core:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, windows-latest]
+        os: [macos-latest, windows-latest, ubuntu-latest]
         build_type: [Debug, Release]
     runs-on: ${{ matrix.os }}
     steps:
@@ -19,10 +23,46 @@ jobs:
           cmake -S . -B build
           -DCMAKE_BUILD_TYPE=${{ matrix.build_type }}
           -DTIMECODE_BUILD_TOOLS=ON
+          -DCMAKE_INSTALL_INCLUDEDIR=include/timecode-sdk
       - name: Build
         run: cmake --build build --config ${{ matrix.build_type }} --parallel
       - name: Test
         run: ctest --test-dir build -C ${{ matrix.build_type }} --output-on-failure
+      - name: Test relocated SDK and CLI
+        shell: bash
+        run: |
+          cmake --install build --config ${{ matrix.build_type }} --prefix "$PWD/staging"
+          mv staging relocated
+          cmake -S examples/cmake-consumer -B build-consumer -DCMAKE_PREFIX_PATH="$PWD/relocated"
+          cmake --build build-consumer --config ${{ matrix.build_type }} --parallel
+          ctest --test-dir build-consumer -C ${{ matrix.build_type }} --output-on-failure
+          cd relocated
+          ./bin/timecode_cli generate demo.wav 25 01:00:00:00 2
+          python -c 'import wave; w = wave.open("demo.wav"); assert (w.getnchannels(), w.getsampwidth(), w.getframerate(), w.getnframes()) == (1, 2, 48000, 96000)'
+      - name: Test embedded SDK
+        shell: bash
+        run: |
+          cmake -S examples/cmake-consumer -B build-embedded -DTIMECODE_SOURCE_DIR="$PWD"
+          cmake --build build-embedded --config ${{ matrix.build_type }} --parallel
+          ctest --test-dir build-embedded -C ${{ matrix.build_type }} --output-on-failure
+      - name: Stage CLI runner
+        if: matrix.build_type == 'Release'
+        shell: bash
+        run: |
+          mkdir runner
+          cp relocated/bin/timecode_cli* LICENSE runner/
+          tar -czf "timecode-cli-${{ runner.os }}-${{ runner.arch }}.tar.gz" -C runner .
+          mkdir unpacked-runner
+          tar -xzf "timecode-cli-${{ runner.os }}-${{ runner.arch }}.tar.gz" -C unpacked-runner
+          cd unpacked-runner
+          ./timecode_cli generate archived-demo.wav 25 01:00:00:00 2
+      - name: Upload CLI runner
+        if: matrix.build_type == 'Release'
+        uses: actions/upload-artifact@v4
+        with:
+          name: timecode-cli-${{ matrix.os }}-${{ runner.arch }}
+          path: timecode-cli-*.tar.gz
+          if-no-files-found: error
 
   sanitizers:
     runs-on: macos-latest
@@ -60,3 +100,107 @@ jobs:
         run: |
           ctest --test-dir build-bridge --output-on-failure
           npm test --prefix adapters/web
+
+  parser-fuzz:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build instrumented parser
+        run: |
+          cmake -S . -B build-fuzz -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_BUILD_TYPE=Debug \
+            -DTIMECODE_BUILD_TESTS=OFF -DTIMECODE_BUILD_TOOLS=OFF -DTIMECODE_BUILD_FUZZ=ON \
+            -DCMAKE_CXX_FLAGS="-fsanitize=fuzzer-no-link,address,undefined"
+          cmake --build build-fuzz --parallel
+      - name: Fuzz
+        run: build-fuzz/tests/fuzz/timecode_parser_fuzz -max_total_time=20
+
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.17.1
+          cache: npm
+          cache-dependency-path: adapters/web/package-lock.json
+      - name: Install browser and web dependencies
+        run: |
+          npm ci --prefix adapters/web
+          npm exec --prefix adapters/web -- playwright-core install --with-deps --only-shell chromium
+          npm test --prefix adapters/web
+      - name: Build full demo with Emscripten
+        run: |
+          git clone --depth 1 --branch 6.0.6 https://github.com/emscripten-core/emsdk.git "$RUNNER_TEMP/emsdk"
+          "$RUNNER_TEMP/emsdk/emsdk" install 6.0.6
+          "$RUNNER_TEMP/emsdk/emsdk" activate 6.0.6
+          source "$RUNNER_TEMP/emsdk/emsdk_env.sh"
+          emcmake cmake -S . -B build-web -DCMAKE_BUILD_TYPE=Release \
+            -DTIMECODE_BUILD_TESTS=OFF -DTIMECODE_BUILD_TOOLS=OFF -DTIMECODE_BUILD_WEB=ON
+          cmake --build build-web --target timecode_web_bundle --parallel
+      - name: Test and archive the browser demo
+        env:
+          TIMECODE_WEB_DIST: ${{ github.workspace }}/build-web/adapters/web/dist
+        run: |
+          npm run test:browser --prefix adapters/web
+          cp LICENSE "$TIMECODE_WEB_DIST/"
+          notices="$TIMECODE_WEB_DIST/licenses"
+          mkdir -p "$notices"
+          for dependency in react react-dom scheduler loose-envify js-tokens; do
+            cp "adapters/web/node_modules/$dependency/LICENSE" "$notices/$dependency.txt"
+          done
+          emscripten="$RUNNER_TEMP/emsdk/upstream/emscripten"
+          cp "$emscripten/LICENSE" "$notices/emscripten.txt"
+          cp "$emscripten/AUTHORS" "$notices/emscripten-authors.txt"
+          cp "$emscripten/system/lib/libc/musl/COPYRIGHT" "$notices/musl.txt"
+          for library in libcxx libcxxabi compiler-rt llvm-libc libunwind; do
+            cp "$emscripten/system/lib/$library/LICENSE.TXT" "$notices/$library.txt"
+          done
+          (cd "$TIMECODE_WEB_DIST" && zip -qr "$GITHUB_WORKSPACE/timecode-browser-demo.zip" .)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: timecode-browser-demo
+          path: timecode-browser-demo.zip
+          if-no-files-found: error
+      - uses: actions/upload-pages-artifact@v4
+        if: github.event.repository.private == false && startsWith(github.ref, 'refs/tags/v')
+        with:
+          path: build-web/adapters/web/dist
+
+  publish-release:
+    if: github.event.repository.private == false && startsWith(github.ref, 'refs/tags/v')
+    needs: [core, sanitizers, macos-local-bridge, parser-fuzz, browser]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: timecode-*
+          merge-multiple: true
+          path: release
+      - name: Publish tested downloads
+        env:
+          GH_TOKEN: ${{ github.token }}
+        working-directory: release
+        run: |
+          sha256sum timecode-browser-demo.zip timecode-cli-*.tar.gz > SHA256SUMS
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+              timecode-browser-demo.zip timecode-cli-*.tar.gz SHA256SUMS
+          else
+            gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
+              --generate-notes timecode-browser-demo.zip timecode-cli-*.tar.gz SHA256SUMS
+          fi
+
+  deploy-demo:
+    needs: publish-release
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4
