@@ -104,3 +104,10 @@ signing, notarization, and installer behavior remain release validation items.
 ## License
 
 [MIT](LICENSE). Copyright 2026 Charles Van Alst Danner.
+
+## Contributing
+
+Open an [issue](https://github.com/cvadbooking/timecode-toolkit/issues) with the
+toolkit version, OS, frame rate, and steps to reproduce. For audio or MIDI
+routing issues, include the adapter, host, and sample rate. Run the relevant
+build and tests before opening a pull request.
