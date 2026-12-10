@@ -1,0 +1,62 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  core:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+        build_type: [Debug, Release]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: >-
+          cmake -S . -B build
+          -DCMAKE_BUILD_TYPE=${{ matrix.build_type }}
+          -DTIMECODE_BUILD_TOOLS=ON
+      - name: Build
+        run: cmake --build build --config ${{ matrix.build_type }} --parallel
+      - name: Test
+        run: ctest --test-dir build -C ${{ matrix.build_type }} --output-on-failure
+
+  sanitizers:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: >-
+          cmake -S . -B build-sanitize
+          -DCMAKE_BUILD_TYPE=Debug
+          -DTIMECODE_BUILD_TOOLS=OFF
+          -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer"
+          -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address,undefined"
+      - name: Build
+        run: cmake --build build-sanitize --parallel
+      - name: Test
+        run: ctest --test-dir build-sanitize --output-on-failure
+
+  macos-local-bridge:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install native and web dependencies
+        run: |
+          brew install boost
+          npm ci --prefix adapters/web
+      - name: Configure
+        run: >-
+          cmake -S . -B build-bridge
+          -DCMAKE_BUILD_TYPE=Release
+          -DTIMECODE_BUILD_LOCAL_BRIDGE=ON
+          -DTIMECODE_BUILD_TOOLS=OFF
+      - name: Build
+        run: cmake --build build-bridge --parallel
+      - name: Test C++ and web transports
+        run: |
+          ctest --test-dir build-bridge --output-on-failure
+          npm test --prefix adapters/web

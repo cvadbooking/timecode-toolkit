@@ -1,0 +1,12 @@
+/build*/
+/out/
+/.cache/
+/.idea/
+/.vscode/
+.DS_Store
+*.user
+*.swp
+*.vst3
+*.wasm
+node_modules/
+vite-dist/

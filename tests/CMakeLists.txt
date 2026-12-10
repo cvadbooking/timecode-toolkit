@@ -1,0 +1,5 @@
+add_executable(timecode_core_tests core_tests.cpp)
+find_package(Threads REQUIRED)
+target_link_libraries(timecode_core_tests PRIVATE timecode::core Threads::Threads)
+target_compile_features(timecode_core_tests PRIVATE cxx_std_20)
+add_test(NAME timecode_core_tests COMMAND timecode_core_tests)

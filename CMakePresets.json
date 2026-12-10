@@ -1,0 +1,74 @@
+{
+  "version": 6,
+  "cmakeMinimumRequired": {
+    "major": 3,
+    "minor": 21,
+    "patch": 0
+  },
+  "configurePresets": [
+    {
+      "name": "dev",
+      "displayName": "Core development",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/dev",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "TIMECODE_BUILD_TESTS": "ON",
+        "TIMECODE_BUILD_TOOLS": "ON"
+      }
+    },
+    {
+      "name": "release",
+      "displayName": "Core release",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/release",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "TIMECODE_BUILD_TESTS": "ON",
+        "TIMECODE_BUILD_TOOLS": "ON"
+      }
+    },
+    {
+      "name": "bridge",
+      "displayName": "macOS Local Bridge",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/bridge",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "TIMECODE_BUILD_TESTS": "ON",
+        "TIMECODE_BUILD_TOOLS": "OFF",
+        "TIMECODE_BUILD_LOCAL_BRIDGE": "ON"
+      }
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "dev",
+      "configurePreset": "dev"
+    },
+    {
+      "name": "release",
+      "configurePreset": "release"
+    },
+    {
+      "name": "bridge",
+      "configurePreset": "bridge"
+    }
+  ],
+  "testPresets": [
+    {
+      "name": "dev",
+      "configurePreset": "dev",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "bridge",
+      "configurePreset": "bridge",
+      "output": {
+        "outputOnFailure": true
+      }
+    }
+  ]
+}

@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN"
+  "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.remoto.timecode-local-bridge</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>@EXECUTABLE_PATH@</string>
+    <string>--web-root</string>
+    <string>@WEB_ROOT@</string>
+  </array>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <dict>
+    <key>SuccessfulExit</key>
+    <false/>
+  </dict>
+  <key>ProcessType</key>
+  <string>Interactive</string>
+  <key>StandardOutPath</key>
+  <string>@LOG_DIRECTORY@/timecode-local-bridge.log</string>
+  <key>StandardErrorPath</key>
+  <string>@LOG_DIRECTORY@/timecode-local-bridge.error.log</string>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>TIMECODE_BRIDGE_PORT</key>
+    <string>47653</string>
+  </dict>
+</dict>
+</plist>
