@@ -1,0 +1,12 @@
+{
+  "name": "timecode-web-consumer-example",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc --noEmit --strict --target es2022 --module esnext --moduleResolution bundler --types vite/client main.ts && node copy-assets.mjs && vite build --base=/consumer/"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3",
+    "vite": "6.4.6"
+  }
+}

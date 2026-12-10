@@ -51,6 +51,12 @@ target_link_libraries(my_app PRIVATE timecode::core)
 See the [standalone CMake consumer](examples/cmake-consumer) and the
 [API guide](docs/API.md).
 
+## Integrate with JavaScript or TypeScript
+
+The [browser SDK](adapters/web/sdk) wraps the WebAssembly worklet for web
+applications. See the [TypeScript example](examples/web-consumer) for asset
+loading, audio graph setup, and LTC round-trip verification.
+
 ## Run the standalone demos
 
 Download the browser demo ZIP or a platform CLI archive from

@@ -10,16 +10,16 @@ const bundle = resolve(
 );
 const mime = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css" };
 
-async function serveBundle(prefix) {
+async function serveBundle(prefix, directory = bundle) {
   const assets = new Set();
   const server = createServer(async (request, response) => {
     const path = new URL(request.url, "http://localhost").pathname;
     const asset = path.slice(prefix.length) || "index.html";
     // Serve only the requested mount, without an SPA fallback for missing assets.
-    if (path.startsWith(prefix) && /^(?:assets\/)?[\w.-]+$/.test(asset) &&
+    if (path.startsWith(prefix) && /^(?:(?:assets|timecode)\/)?[\w.-]+$/.test(asset) &&
         asset !== "." && asset !== "..") {
       try {
-        const content = await readFile(resolve(bundle, asset));
+        const content = await readFile(resolve(directory, asset));
         assets.add(path);
         response.writeHead(200, { "Content-Type": mime[extname(asset)] ?? "application/octet-stream" });
         response.end(content);
@@ -38,6 +38,29 @@ async function serveBundle(prefix) {
     server.listen(0, "127.0.0.1", done);
   });
   return { server, assets };
+}
+
+const consumer = process.env.TIMECODE_CONSUMER_DIST;
+if (consumer) {
+  test("packed TypeScript SDK generates and decodes LTC at a production subpath",
+    { timeout: 20_000 }, async (t) => {
+      const prefix = "/consumer/";
+      const { server } = await serveBundle(prefix, resolve(consumer));
+      t.after(() => {
+        server.closeAllConnections();
+        return new Promise((done) => server.close(done));
+      });
+      const browser = await chromium.launch({
+        executablePath: process.env.TIMECODE_CHROMIUM_EXECUTABLE,
+      });
+      t.after(() => browser.close());
+      const page = await browser.newPage();
+      await page.goto(`http://127.0.0.1:${server.address().port}${prefix}`);
+      await page.getByRole("button", { name: "Run LTC round trip" }).click();
+      await page.waitForFunction(() => document.querySelector("output").value !== "",
+        null, { timeout: 10_000 });
+      assert.match(await page.locator("output").textContent(), /^Decoded \d+ LTC frames at 25 fps$/);
+    });
 }
 
 function installAudioCapture() {

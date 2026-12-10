@@ -1,0 +1,25 @@
+{
+  "name": "timecode-toolkit",
+  "version": "0.1.0",
+  "description": "LTC and MIDI Time Code codecs and generator for Web Audio",
+  "type": "module",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/cvadbooking/timecode-toolkit.git",
+    "directory": "adapters/web/sdk"
+  },
+  "types": "./index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "default": "./index.js"
+    },
+    "./audio-worklet.js": "./audio-worklet.js",
+    "./timecode_wasm.js": "./timecode_wasm.js"
+  },
+  "scripts": {
+    "prepack": "node -e \"for (const file of ['audio-worklet.js', 'timecode_wasm.js', 'licenses/emscripten.txt']) require('node:fs').accessSync(file)\""
+  },
+  "files": ["index.js", "index.d.ts", "audio-worklet.js", "timecode_wasm.js", "licenses"]
+}

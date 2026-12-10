@@ -136,11 +136,19 @@ jobs:
           source "$RUNNER_TEMP/emsdk/emsdk_env.sh"
           emcmake cmake -S . -B build-web -DCMAKE_BUILD_TYPE=Release \
             -DTIMECODE_BUILD_TESTS=OFF -DTIMECODE_BUILD_TOOLS=OFF -DTIMECODE_BUILD_WEB=ON
-          cmake --build build-web --target timecode_web_bundle --parallel
+          cmake --build build-web --target timecode_web_bundle timecode_npm_package --parallel
+      - name: Install the packed SDK in an independent TypeScript project
+        run: |
+          npm pack ./build-web/adapters/web/npm --pack-destination "$RUNNER_TEMP"
+          cp -R examples/web-consumer "$RUNNER_TEMP/timecode-consumer"
+          cd "$RUNNER_TEMP/timecode-consumer"
+          npm install --no-save "$RUNNER_TEMP"/timecode-toolkit-*.tgz
+          npm run build
       - name: Test and archive the browser demo
         env:
           TIMECODE_WEB_DIST: ${{ github.workspace }}/build-web/adapters/web/dist
         run: |
+          export TIMECODE_CONSUMER_DIST="$RUNNER_TEMP/timecode-consumer/dist"
           npm run test:browser --prefix adapters/web
           cp LICENSE "$TIMECODE_WEB_DIST/"
           notices="$TIMECODE_WEB_DIST/licenses"
@@ -160,6 +168,11 @@ jobs:
         with:
           name: timecode-browser-demo
           path: timecode-browser-demo.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: npm-sdk-preview
+          path: ${{ runner.temp }}/timecode-toolkit-*.tgz
           if-no-files-found: error
       - uses: actions/upload-pages-artifact@v4
         if: github.event.repository.private == false && startsWith(github.ref, 'refs/tags/v')

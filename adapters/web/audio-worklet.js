@@ -1,4 +1,4 @@
-import createTimecodeModule from "./timecode_wasm.js?v=20260807-1";
+import createTimecodeModule from "./timecode_wasm.js";
 
 const QUANTUM = 128;
 const MIDI_CAPACITY = 10;
@@ -26,6 +26,7 @@ class TimecodeProcessor extends AudioWorkletProcessor {
       this.module = await createTimecodeModule({
         locateFile: (file) => new URL(file, import.meta.url).href,
       });
+      if (this.stopped) return;
       this.inputPtr = this.module._malloc(QUANTUM * Float32Array.BYTES_PER_ELEMENT);
       this.outputPtr = this.module._malloc(QUANTUM * Float32Array.BYTES_PER_ELEMENT);
       this.midiPtr = this.module._malloc(MIDI_CAPACITY);
@@ -250,7 +251,10 @@ class TimecodeProcessor extends AudioWorkletProcessor {
   }
 
   dispose() {
+    if (this.stopped) return;
     this.stopped = true;
+    this.pendingCommands.length = 0;
+    this.midiQueue.length = 0;
     if (!this.module) return;
     if (this.handle) this.module._tc_destroy(this.handle);
     for (const pointer of [

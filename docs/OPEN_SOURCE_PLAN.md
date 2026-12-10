@@ -26,7 +26,7 @@ Local audit results on macOS with AppleClang 17 and CMake 4.5: the Release core 
 - Document `cmake --install` into a chosen prefix and `find_package(timecode CONFIG REQUIRED)` with `target_link_libraries(app PRIVATE timecode::core)`. Provide a small standalone example using public headers and caller-owned audio buffers. Explain sample offsets, real-time constraints, and explicit MTC pull-rate mapping.
 - Support pinned source embedding with CMake `FetchContent` and the same target name. Default tests and tools on for top-level developer builds and off when embedded, with all adapter dependencies opt-in. Exercise the installed and embedded paths from independent projects.
 - Make the exported include path agree with `CMAKE_INSTALL_INCLUDEDIR`. Verify relocation with both the default layout and a custom include directory. Align the preset schema's CMake requirement with the README or document separate minimums for direct builds and presets.
-- Treat the six public C++ headers as the initial SDK surface. Prefer static linkage for the first release and verify Windows linkage before promising shared-library support. Replace the current `SameMajorVersion` rule with a pre-1.0 compatibility policy that matches the API promise, and document compiler and runtime constraints for any native binaries. Use tagged CMake sources as the portable SDK delivery path. Add package-manager recipes or a reusable JS/WASM SDK only when their consumer contracts can be tested independently.
+- Treat the six public C++ headers as the initial SDK surface. Prefer static linkage for the first release and verify Windows linkage before promising shared-library support. Replace the current `SameMajorVersion` rule with a pre-1.0 compatibility policy that matches the API promise, and document compiler and runtime constraints for any native binaries. Use tagged CMake sources as the portable SDK delivery path.
 
 ## 3. Ship two standalone demo paths
 
@@ -45,3 +45,15 @@ Local audit results on macOS with AppleClang 17 and CMake 4.5: the Release core 
 2. Build the full web artifact in CI and smoke-test it in Chromium, including a project-subpath deployment and no-device generation. Keep hardware and permission tests in the compatibility matrix as separately recorded evidence.
 3. Update the README with Install, Integrate, and Run the Demo entry points. Publish supported platforms, example commands, known limits, license notices, and release notes. Confirm audited source and dependency notices accompany the artifacts.
 4. Review the prospective public tree and repository settings, publish the repository under the verified account, then tag the tested commit `v0.1.0`. Publish the demo ZIP, validated CLI runner archives, and checksums through GitHub Releases. Open the public demo and follow both the integration and standalone quickstarts from a fresh public clone before calling the release complete.
+
+## 5. Publish a browser npm package
+
+1. Package the existing WebAssembly codecs, generator, and AudioWorklet for JavaScript and TypeScript websites. Define a small ESM API with TypeScript declarations, including a factory that creates a timecode node from a caller-supplied `AudioContext`. Document the supported controls, timecode events, and cleanup. Host applications control device permissions, audio routing, and UI.
+2. Ship the worklet and WASM module together. Document how to serve both assets from a production build, including sites deployed under a subpath. Update the standalone demo to use the package's public API so it tests the same integration downstream sites use.
+3. Run `npm pack` and install that tarball in a fresh TypeScript site. Verify type checking, a production build served from a subpath, and LTC generation and decode in Chromium. Verify the packed files include the declarations, runtime assets, and license notices.
+4. Confirm the npm package name and publishing account, then publish a versioned release. Repeat the consumer smoke test using the published version and link the npm quickstart from the repository README.
+
+Build the candidate with the `timecode_npm_package` CMake target in a web
+configuration, then run `npm pack ./build-web/adapters/web/npm`. CI installs
+the tarball in the independent [TypeScript example](../examples/web-consumer)
+and uploads it as the `npm-sdk-preview` artifact.

@@ -70,6 +70,12 @@ under `/timecode-toolkit/`. For a downloaded bundle, unpack it and serve the
 directory containing `index.html` with
 `python3 -m http.server 8000 --directory path/to/demo`.
 
+To stage the reusable [npm browser SDK](sdk), build the
+`timecode_npm_package` target and run `npm pack ./build-web/adapters/web/npm`
+from the repository root. If your Emscripten distribution omits the upstream
+`LICENSE` and `AUTHORS` files, supply those files from the matching Emscripten
+release with `-DTIMECODE_EMSCRIPTEN_NOTICE_DIR=/path/to/notices`.
+
 ## Local Bridge
 
 Choose **Local Bridge** in the Transport field when the native daemon is

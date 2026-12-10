@@ -1,5 +1,6 @@
 import { WebMidi, midiReceivedTimeToAudioTime } from "./web-midi.js";
 import { LocalBridge } from "./local-bridge.js";
+import { createTimecodeNode } from "./sdk/index.js";
 
 export const TRANSPORTS = Object.freeze({
   BROWSER: "browser",
@@ -211,22 +212,23 @@ export class TimecodeController {
       if (config.audioOutputId && route.audioOutput && typeof this.context.setSinkId === "function") {
         await this.context.setSinkId(config.audioOutputId);
       }
-      await this.context.audioWorklet.addModule(
-        "./audio-worklet.js?v=20260807-4",
-      );
-      this.node = new AudioWorkletNode(this.context, "timecode-processor", {
-        numberOfInputs: 1,
-        numberOfOutputs: 1,
-        outputChannelCount: [1],
-        processorOptions: {
-          mode: route.processorMode,
-          rateId: Number(config.rateId),
-          mappingPolicy: Number(config.mappingPolicy),
-          freewheelFrames: Number(config.freewheelFrames),
-          amplitude: Number(config.amplitude),
+      this.workletErrorReported = false;
+      this.processor = await createTimecodeNode(this.context, {
+        workletUrl: "./audio-worklet.js",
+        mode: route.processorMode,
+        rateId: Number(config.rateId),
+        mappingPolicy: Number(config.mappingPolicy),
+        freewheelFrames: Number(config.freewheelFrames),
+        amplitude: Number(config.amplitude),
+        onMessage: (data) => {
+          if (data.type === "error") this.workletErrorReported = true;
+          this.emit(data.type, data);
+          if (data.type === "midi" && this.midi?.send(data.bytes, data.audioTime, this.context)) {
+            this.emit("midi-output", { bytes: data.bytes });
+          }
         },
       });
-      this.workletErrorReported = false;
+      this.node = this.processor.node;
       this.node.onprocessorerror = () => {
         setTimeout(() => {
           if (this.workletErrorReported) return;
@@ -235,15 +237,6 @@ export class TimecodeController {
             kind: "error",
           });
         }, 0);
-      };
-      this.node.port.onmessage = ({ data }) => {
-        if (data.type === "error") this.workletErrorReported = true;
-        this.emit(data.type, data);
-        if (data.type === "midi") {
-          if (this.midi?.send(data.bytes, data.audioTime, this.context)) {
-            this.emit("midi-output", { bytes: data.bytes });
-          }
-        }
       };
 
       this.analyser = this.context.createAnalyser();
@@ -275,11 +268,8 @@ export class TimecodeController {
         midi.selectInput(route.midiInput ? config.midiInputId : "");
         midi.selectOutput(route.midiOutput ? config.midiOutputId : "");
         midi.onMessage = (event) => {
-          this.node?.port.postMessage({
-            type: "midi",
-            bytes: Array.from(event.data),
-            audioTime: midiReceivedTimeToAudioTime(event.receivedTime, performance.now(), this.context.currentTime),
-          });
+          this.processor?.sendMidi(event.data,
+            midiReceivedTimeToAudioTime(event.receivedTime, performance.now(), this.context.currentTime));
           this.emit("midi-input", { bytes: Array.from(event.data) });
         };
       }
@@ -305,7 +295,7 @@ export class TimecodeController {
       this.bridge?.command(action, timecode);
       return;
     }
-    this.node?.port.postMessage({ type: "command", action, timecode: timecode.map(Number) });
+    this.processor?.command(action, timecode.map(Number));
   }
 
   selectBridgeSource(sourceId) {
@@ -318,16 +308,15 @@ export class TimecodeController {
 
   async stop() {
     this.bridge?.close();
-    this.node?.port.postMessage({ type: "stop" });
+    this.processor?.dispose();
     clearInterval(this.levelTimer);
     this.source?.disconnect();
     this.analyser?.disconnect();
     this.silentGain?.disconnect();
-    this.node?.disconnect();
     for (const track of this.stream?.getTracks() ?? []) track.stop();
     this.midi?.close();
     await this.context?.close().catch(() => {});
-    this.context = this.node = this.stream = this.source = this.analyser = this.silentGain = this.midi = this.bridge = null;
+    this.context = this.node = this.processor = this.stream = this.source = this.analyser = this.silentGain = this.midi = this.bridge = null;
     this.levelTimer = null;
     this.running = false;
     this.transport = TRANSPORTS.BROWSER;

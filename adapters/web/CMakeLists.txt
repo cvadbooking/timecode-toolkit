@@ -56,3 +56,18 @@ add_custom_target(timecode_web_bundle ALL
     "${CMAKE_CURRENT_SOURCE_DIR}/local-bridge.js"
   COMMENT "Assembling deployable timecode web bundle"
 )
+
+set(TIMECODE_EMSCRIPTEN_NOTICE_DIR "" CACHE PATH
+  "Directory with the matching Emscripten LICENSE and AUTHORS if omitted by the toolchain distribution")
+add_custom_target(timecode_npm_package
+  COMMAND "${CMAKE_COMMAND}"
+          "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}"
+          "-DOUTPUT=${CMAKE_CURRENT_BINARY_DIR}/npm"
+          "-DWASM=$<TARGET_FILE:timecode_wasm>"
+          "-DPROJECT_LICENSE=${PROJECT_SOURCE_DIR}/LICENSE"
+          "-DNOTICE_DIR=${TIMECODE_EMSCRIPTEN_NOTICE_DIR}"
+          -P "${CMAKE_CURRENT_SOURCE_DIR}/sdk/stage.cmake"
+  DEPENDS timecode_wasm
+  COMMENT "Staging the browser SDK for npm pack"
+  VERBATIM
+)
