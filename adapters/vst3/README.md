@@ -1,22 +1,30 @@
 # iPlug2 Audio Unit and VST3 adapter
 
-This optional adapter builds Timecode Toolkit as headless AUv2 and VST3
-MIDI-capable audio effects. Logic Pro uses the AUv2 build; VST3 is retained for
-REAPER and other hosts. It has one stereo input bus, one stereo output bus,
-MIDI input, and MIDI output. The AU also supports a zero-input/stereo-output
-layout so generation can run without a sidechain.
+This optional adapter builds Timecode Toolkit as AUv2 and VST3 MIDI-capable
+audio effects with a custom resizable iPlug2 editor. Logic Pro uses the AUv2
+build; VST3 is retained for REAPER and other hosts. It has one stereo input
+bus, one stereo output bus, MIDI input, and MIDI output. The AU also supports a
+zero-input/stereo-output layout so generation can run without a sidechain.
 
 ## Requirements
 
 - CMake 3.21 or newer (the toolkit's top-level requirement)
-- A current iPlug2 checkout with its CMake support
+- The repository-pinned iPlug2 checkout (or a compatible checkout)
 - The VST3 SDK/dependencies expected by that iPlug2 checkout
 - A C++20 compiler
 
-iPlug2 is deliberately not downloaded by this project. Prepare its
-dependencies using the scripts and platform instructions shipped with the
-checkout. In particular, iPlug2 commonly expects the Steinberg SDK under its
-`Dependencies/IPlug` tree.
+The plugin framework stays optional. Core, CLI, and web builds do not download
+it. Bootstrap the pinned checkout only when building the AU/VST adapter:
+
+```sh
+./scripts/bootstrap-iplug2.sh
+```
+
+The script places iPlug2 under `.deps/iPlug2` at the exact revision recorded in
+`dependencies/iplug2.commit`. You can pass a different destination as its first
+argument. The Steinberg VST3 SDK is a separate dependency; install it using
+the script and instructions in the iPlug2 checkout, for example
+`Dependencies/IPlug/download-vst3-sdk.sh` when available for that revision.
 
 Configure from the toolkit root:
 
@@ -25,7 +33,7 @@ cmake -S . -B build-vst3 \
   -DTIMECODE_BUILD_TESTS=OFF \
   -DTIMECODE_BUILD_VST3=ON \
   -DIPLUG_DEPLOY_PLUGINS=OFF \
-  -DIPLUG2_DIR=/absolute/path/to/iPlug2
+  -DIPLUG2_DIR="$PWD/.deps/iPlug2"
 cmake --build build-vst3 --config Release
 ```
 
@@ -37,17 +45,34 @@ On macOS the targets are `TimecodeToolkitVST3-au` and
 auval -v aumf TcTk Rmto
 ```
 
+To connect an AU/VST instance to the macOS Local Bridge, build the plugin and
+service together with both `TIMECODE_BUILD_VST3=ON` and
+`TIMECODE_BUILD_LOCAL_BRIDGE=ON`. The combined build links in the plugin IPC
+client; a plugin-only build will not show up in the bridge's source picker.
+See the [Local Bridge runbook](../../docs/LOCAL_BRIDGE_RUNBOOK.md) for the
+combined build command, install/restart steps, connection details, and
+troubleshooting.
+
 Logic presents the `aumf` component from its software-instrument slot under
 MIDI-controlled Audio Units. LTC generation needs no input. LTC decode and
 conversion modes require a stereo sidechain/input route.
 
 `IPLUG2_DIR` is mandatory and must contain `iPlug2.cmake`. The adapter uses the
 current `include(iPlug2.cmake)`, `find_package(iPlug2)`, and
-`iplug_add_plugin(... FORMATS VST3)` integration. Since iPlug2's CMake surface
-is evolving, pinning a known iPlug2 revision in production builds is
-recommended.
+`iplug_add_plugin(... FORMATS VST3)` integration. Update the pinned commit only
+after rebuilding and validating both formats. iPlug2 and its included third
+party components retain their own license notices; the VST3 SDK has separate
+distribution terms and is not vendored by this project.
 
 ## Parameters and routing
+
+The editor groups the controls into signal mode, signal format/output, and
+SMPTE start-time sections. Mode and channel use segmented vector controls;
+frame rate uses a menu; level and freewheel use labeled horizontal controls;
+the four SMPTE fields use compact editable number boxes. Parameter IDs remain
+the same as the original host-facing controls, preserving automation and saved
+session values. The bundled Roboto UI font and its OFL notice are included in
+both plug-in bundles.
 
 - **Mode**: LTC Decode, LTC Generate, LTC to MTC, MTC to LTC, or DAW Sync
   LTC + MTC
@@ -108,8 +133,8 @@ generation/decoding does not depend on host MIDI support.
 
 ## Validation status
 
-Both formats have been compile-validated on macOS against the current iPlug2
-master branch; the AUv2 build passes Apple's full `auval` suite. The toolkit
-does not vendor iPlug2 or the Steinberg SDK, so plugin builds remain explicitly
-gated by `IPLUG2_DIR`. Logic routing and timing still require the host
+The AUv2 target compiles on macOS against the repository-pinned iPlug2 revision
+`533d99def597952eb046becd70c86adc34090ff2`. The VST3 SDK was not installed for
+this build, and neither format has been revalidated in a DAW with the custom
+editor yet. Logic routing, timing, and editor interaction still need the host
 validation described above.

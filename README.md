@@ -83,14 +83,18 @@ Optional adapters are disabled by default:
 
 ```sh
 cmake -S . -B build-qt -DTIMECODE_BUILD_QT=ON
+./scripts/bootstrap-iplug2.sh
 cmake -S . -B build-vst -DTIMECODE_BUILD_VST3=ON \
-  -DIPLUG2_DIR=/path/to/iPlug2
+  -DIPLUG2_DIR="$PWD/.deps/iPlug2"
 emcmake cmake -S . -B build-web -DTIMECODE_BUILD_WEB=ON
 cmake -S . -B build-bridge -DTIMECODE_BUILD_LOCAL_BRIDGE=ON
 ```
 
-See each adapter's README for dependency and runtime setup. The Logic/browser
-test route is documented in `docs/LOGIC_LOOPBACK.md`.
+The iPlug2 bootstrap is only needed for AU/VST builds; it does not affect core,
+CLI, Qt, or web builds. See each adapter's README for dependency and runtime
+setup. The Logic/browser test route is documented in `docs/LOGIC_LOOPBACK.md`.
+For the end-to-end macOS AU/VST-to-browser bridge setup and troubleshooting,
+see the [Local Bridge runbook](docs/LOCAL_BRIDGE_RUNBOOK.md).
 
 ## Core usage
 

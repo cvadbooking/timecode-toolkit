@@ -2,6 +2,10 @@
 
 #include "IPlug_include_in_plug_src.h"
 
+#if IPLUG_EDITOR
+#include "IControls.h"
+#endif
+
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -44,6 +48,123 @@ TimecodeToolkitVST3::TimecodeToolkitVST3(const iplug::InstanceInfo& info)
   GetParam(kStartMinutes)->InitInt("Start Minutes", 0, 0, 59);
   GetParam(kStartSeconds)->InitInt("Start Seconds", 0, 0, 59);
   GetParam(kStartFrames)->InitInt("Start Frames", 0, 0, 29);
+
+#if IPLUG_EDITOR
+  mMakeGraphicsFunc = [&]() {
+    return iplug::igraphics::MakeGraphics(
+        *this, PLUG_WIDTH, PLUG_HEIGHT, PLUG_FPS,
+        GetScaleForScreen(PLUG_WIDTH, PLUG_HEIGHT));
+  };
+
+  mLayoutFunc = [&](iplug::igraphics::IGraphics* graphics) {
+    using namespace iplug::igraphics;
+
+    const auto background = IColor(255, 15, 19, 28);
+    const auto card = IColor(255, 25, 31, 43);
+    const auto accent = IColor(255, 45, 196, 174);
+    const auto primary = IColor(255, 239, 244, 250);
+    const auto secondary = IColor(255, 145, 159, 179);
+    const auto controlBackground = IColor(255, 38, 47, 62);
+    const auto style = IVStyle(
+        true, true,
+        {card, controlBackground, accent, IColor(255, 10, 13, 20), accent,
+         IColor(100, 0, 0, 0), IColor(255, 44, 55, 72),
+         IColor(255, 69, 82, 103), IColor(255, 82, 99, 124)},
+        IText(12.f, secondary, "Roboto-Regular", EAlign::Center,
+              EVAlign::Middle),
+        IText(13.f, primary, "Roboto-Regular", EAlign::Center,
+              EVAlign::Middle));
+
+    if (!graphics->LoadFont("Roboto-Regular", "Roboto-Regular.ttf")) {
+      graphics->LoadFont("Roboto-Regular", "Arial", ETextStyle::Normal);
+    }
+    graphics->EnableTooltips(true);
+    graphics->AttachPanelBackground(background);
+
+    const auto bounds = graphics->GetBounds().GetPadded(-24.f);
+    const auto header = bounds.GetFromTop(56.f);
+    graphics->AttachControl(new ITextControl(
+        header.GetFromLeft(390.f), "TIMECODE TOOLKIT",
+        IText(24.f, primary, "Roboto-Regular", EAlign::Near, EVAlign::Middle),
+        COLOR_TRANSPARENT));
+    graphics->AttachControl(new ITextControl(
+        header.GetFromTRHC(330.f, 22.f), "LTC  /  MTC  /  DAW SYNC",
+        IText(12.f, secondary, "Roboto-Regular", EAlign::Far, EVAlign::Middle),
+        COLOR_TRANSPARENT));
+
+    auto modeCard = bounds.GetFromTop(100.f).GetVShifted(66.f);
+    graphics->AttachControl(new IPanelControl(modeCard, card));
+    graphics->AttachControl(new ITextControl(
+        modeCard.GetPadded(-14.f).GetFromTop(20.f), "SIGNAL MODE",
+        IText(11.f, secondary, "Roboto-Regular", EAlign::Near, EVAlign::Middle),
+        COLOR_TRANSPARENT));
+    graphics->AttachControl(new IVTabSwitchControl(
+        modeCard.GetPadded(-14.f).GetFromBottom(44.f), kMode,
+        {"LTC Decode", "LTC Generate", "LTC → MTC", "MTC → LTC", "DAW Sync"},
+        "", style, EVShape::Rectangle));
+
+    const auto rowY = modeCard.B - 14.f;
+    const auto gap = 16.f;
+    const auto columnWidth = (bounds.W() - gap) * 0.5f;
+    auto routing = IRECT(bounds.L, rowY, bounds.L + columnWidth,
+                         rowY + 142.f);
+    auto output = IRECT(routing.R + gap, rowY, bounds.R, rowY + 142.f);
+    graphics->AttachControl(new IPanelControl(routing, card));
+    graphics->AttachControl(new IPanelControl(output, card));
+    graphics->AttachControl(new ITextControl(
+        routing.GetPadded(-14.f).GetFromTop(22.f), "SIGNAL FORMAT",
+        IText(11.f, secondary, "Roboto-Regular", EAlign::Near, EVAlign::Middle),
+        COLOR_TRANSPARENT));
+    graphics->AttachControl(new IVMenuButtonControl(
+        routing.GetPadded(-14.f).GetFromTop(74.f).GetFromLeft(190.f), kRate,
+        "FRAME RATE", style));
+    graphics->AttachControl(new IVTabSwitchControl(
+        routing.GetPadded(-14.f).GetFromTop(74.f).GetFromRight(128.f), kChannel,
+        {"LEFT", "RIGHT"}, "LTC CHANNEL", style, EVShape::Rectangle));
+
+    graphics->AttachControl(new ITextControl(
+        output.GetPadded(-14.f).GetFromTop(22.f), "OUTPUT CONTROL",
+        IText(11.f, secondary, "Roboto-Regular", EAlign::Near, EVAlign::Middle),
+        COLOR_TRANSPARENT));
+    graphics->AttachControl(new IVSliderControl(
+        output.GetPadded(-14.f).GetFromTop(75.f), kLevel, "LTC LEVEL",
+        style, true, EDirection::Horizontal));
+    graphics->AttachControl(new IVSliderControl(
+        output.GetPadded(-14.f).GetFromBottom(34.f), kFreewheel, "FREEWHEEL",
+        style, true, EDirection::Horizontal));
+
+    auto start = IRECT(bounds.L, output.B + 14.f, bounds.R, bounds.B - 24.f);
+    graphics->AttachControl(new IPanelControl(start, card));
+    graphics->AttachControl(new ITextControl(
+        start.GetPadded(-14.f).GetFromTop(24.f), "SMPTE START AT DAW ZERO",
+        IText(11.f, secondary, nullptr, EAlign::Near, EVAlign::Middle)));
+    const auto timeFields = start.GetPadded(-14.f).GetFromTop(98.f).GetFromBottom(62.f);
+    const auto fieldGap = 12.f;
+    const auto fieldWidth = (timeFields.W() - 3.f * fieldGap) / 4.f;
+    const auto timeStyle =
+        style.WithValueText(
+            IText(25.f, primary, "Roboto-Regular", EAlign::Center));
+    const std::array<int, 4> timeParams{kStartHours, kStartMinutes,
+                                         kStartSeconds, kStartFrames};
+    const std::array<const char*, 4> timeLabels{"HOURS", "MINUTES", "SECONDS", "FRAMES"};
+    const std::array<double, 4> timeMax{23.0, 59.0, 59.0, 29.0};
+    for (int field = 0; field < 4; ++field) {
+      const auto x = timeFields.L + field * (fieldWidth + fieldGap);
+      graphics->AttachControl(new IVNumberBoxControl(
+          IRECT(x, timeFields.T, x + fieldWidth, timeFields.B),
+          timeParams[static_cast<std::size_t>(field)], nullptr,
+          timeLabels[static_cast<std::size_t>(field)], timeStyle, true, 0.0,
+          0.0, timeMax[static_cast<std::size_t>(field)], "%02.0f", false));
+    }
+    graphics->AttachControl(new ITextControl(
+        start.GetPadded(-14.f).GetFromBottom(18.f),
+        "Used by DAW Sync LTC + MTC to align project timecode.",
+        IText(11.f, secondary, "Roboto-Regular", EAlign::Near,
+              EVAlign::Middle),
+        COLOR_TRANSPARENT));
+  };
+#endif
+
 #ifdef TIMECODE_LOCAL_BRIDGE
   mBridgeClient =
       std::make_unique<timecode::ipc::PluginBridgeClient>(PLUG_NAME);

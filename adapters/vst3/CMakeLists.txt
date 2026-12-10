@@ -20,10 +20,13 @@ iplug_add_plugin(TimecodeToolkitVST3
     TimecodeToolkitVST3.cpp
     TimecodeToolkitVST3.h
     config.h
+  RESOURCES
+    resources/fonts/Roboto-Regular.ttf
+    resources/fonts/OFL.txt
+    resources/fonts/NOTICE.txt
   FORMATS VST3 AU
   LINK timecode::core
-  DEFINES NO_IGRAPHICS
-  UI NONE
+  UI IGRAPHICS
 )
 
 if(TARGET timecode_ipc_plugin)

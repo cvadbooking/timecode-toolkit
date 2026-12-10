@@ -29,9 +29,22 @@ serves the production React bundle by default.
 
 ## Run
 
+If you configured this directory directly, run:
+
 ```sh
 ./build-local-bridge/timecode-local-bridge
 ```
+
+If you configured from the repository root with `-B build-bridge`, run:
+
+```sh
+./build-bridge/adapters/local-bridge/timecode-local-bridge
+```
+
+Leave the process running while using the browser or plug-in. Open
+`http://127.0.0.1:47653`; the same service provides the web UI and the
+`/ws` WebSocket endpoint. For the complete AU/VST-to-browser setup and
+troubleshooting steps, see the [Local Bridge runbook](../../docs/LOCAL_BRIDGE_RUNBOOK.md).
 
 Defaults:
 
@@ -84,6 +97,9 @@ seconds.
 `plugin/ipc_plugin_client.*` owns reconnecting socket I/O on a worker thread.
 The AU/VST audio callback communicates with it only through fixed-capacity SPSC
 queues and drops telemetry on overflow instead of blocking.
+
+For a complete plugin build, install, browser selection, and troubleshooting
+walkthrough, see the [Local Bridge runbook](../../docs/LOCAL_BRIDGE_RUNBOOK.md).
 
 ## LaunchAgent packaging
 

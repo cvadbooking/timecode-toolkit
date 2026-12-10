@@ -20,7 +20,8 @@ still require release-hardware testing.
 | --- | --- | --- |
 | macOS arm64/x86_64 core | CMake | Sanitizers and long-run audio interface loopback |
 | Windows x64 core | CMake | MSVC build, WASAPI/ASIO device loopback |
-| VST3 | iPlug2, optional; macOS compile validated | REAPER and one additional DAW per OS |
+| AUv2 | iPlug2 commit `533d99d`, optional; macOS compile validated | `auval`, Logic editor and routing |
+| VST3 | iPlug2 commit `533d99d`, optional; SDK not installed in current validation | REAPER and one additional DAW per OS |
 | Qt desktop | Qt 6 Multimedia + RtMidi | Device hot-plug, permissions, buffer underrun |
 
 DAWs differ in MIDI-output and SysEx routing. A host that suppresses VST3 SysEx

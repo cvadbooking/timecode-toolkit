@@ -10,10 +10,11 @@ Build and start the service:
 
 ```sh
 brew install boost
+./scripts/bootstrap-iplug2.sh
 cmake -S . -B build-bridge \
   -DTIMECODE_BUILD_LOCAL_BRIDGE=ON \
   -DTIMECODE_BUILD_VST3=ON \
-  -DIPLUG2_DIR=/path/to/iPlug2
+  -DIPLUG2_DIR="$PWD/.deps/iPlug2"
 cmake --build build-bridge --parallel
 ./build-bridge/adapters/local-bridge/timecode-local-bridge
 ```
