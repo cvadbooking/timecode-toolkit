@@ -42,7 +42,7 @@ To embed from source, use CMake `FetchContent` with a pinned tag or commit:
 include(FetchContent)
 FetchContent_Declare(timecode_toolkit
   GIT_REPOSITORY https://github.com/cvadbooking/timecode-toolkit.git
-  GIT_TAG <release-tag-or-commit>
+  GIT_TAG v0.1.0
 )
 FetchContent_MakeAvailable(timecode_toolkit)
 target_link_libraries(my_app PRIVATE timecode::core)
@@ -53,6 +53,9 @@ See the [standalone CMake consumer](examples/cmake-consumer) and the
 
 ## Run the standalone demos
 
+Download the browser demo ZIP or a platform CLI archive from
+[GitHub Releases](https://github.com/cvadbooking/timecode-toolkit/releases).
+
 Generate two seconds of 25 fps LTC at 48 kHz using the installed CLI:
 
 ```sh
@@ -60,9 +63,13 @@ Generate two seconds of 25 fps LTC at 48 kHz using the installed CLI:
 ```
 
 On Windows, run `install\bin\timecode_cli.exe` with the same arguments.
-For the browser demo, follow the [WebAssembly build and run guide](adapters/web).
-Choose **Browser** transport and the synchronized generator to try basic LTC
-generation without capture hardware or a daemon.
+If using a CLI archive, run the executable from the extracted directory.
+
+Extract the browser ZIP, serve its directory with
+`python3 -m http.server 8000 --directory path/to/demo`, and open
+`http://localhost:8000`. Choose **Browser** transport and the synchronized
+generator to try LTC generation without capture hardware or a daemon.
+See the [WebAssembly build guide](adapters/web) to build the demo from source.
 
 ## Build optional adapters
 
