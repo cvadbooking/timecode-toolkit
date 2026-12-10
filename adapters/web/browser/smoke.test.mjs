@@ -170,15 +170,15 @@ for (const prefix of ["/", "/timecode-toolkit/"]) {
 
     const decoded = await page.evaluate(decodeCapturedAudio, `${prefix}audio-worklet.js`);
     // Lock acquisition can report an isolated candidate before the steady sequence.
-    const frames = new Set(decoded
-      .filter(([hours, minutes, seconds, frame]) => hours === 1 && minutes === 0 && seconds === 0 && frame < 25)
-      .map(([, , , frame]) => frame));
-    assert.ok(Array.from({ length: 11 }, (_, start) => start)
-      .some((start) => Array.from({ length: 15 }, (_, offset) => start + offset)
-        .every((frame) => frames.has(frame))),
-      `Expected at least 15 distinct locked LTC frames, decoded ${JSON.stringify(decoded)}`);
-    assert.ok([...frames].some((frame) => frame <= 5),
-      "Expected decoder lock near the configured start");
+    const frames = [];
+    for (const [hours, minutes, seconds, frame] of decoded) {
+      if (hours === 1 && minutes === 0 && seconds === 0 && frame < 25 &&
+          frame > (frames.at(-1) ?? -1)) {
+        frames.push(frame);
+      }
+    }
+    assert.ok(frames.length >= 15 && frames[0] <= 5,
+      `Expected advancing locked LTC near 01:00:00:00, decoded ${JSON.stringify(decoded)}`);
 
     await page.getByRole("button", { name: "Stop", exact: true }).click();
     await page.getByText("Unlocked", { exact: true }).first().waitFor();
