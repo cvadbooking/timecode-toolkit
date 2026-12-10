@@ -1,15 +1,17 @@
 cmake_minimum_required(VERSION 3.21)
 project(timecode_toolkit VERSION 0.1.0 LANGUAGES C CXX)
 
-option(TIMECODE_BUILD_TESTS "Build core tests" ON)
-option(TIMECODE_BUILD_TOOLS "Build command-line tools" ON)
+include(GNUInstallDirs)
+
+option(TIMECODE_BUILD_TESTS "Build core tests" ${PROJECT_IS_TOP_LEVEL})
+option(TIMECODE_BUILD_TOOLS "Build command-line tools" ${PROJECT_IS_TOP_LEVEL})
 option(TIMECODE_BUILD_FUZZ "Build libFuzzer parser targets" OFF)
 option(TIMECODE_BUILD_QT "Build the Qt desktop adapter" OFF)
 option(TIMECODE_BUILD_VST3 "Build the iPlug2 AUv2 and VST3 adapters" OFF)
 option(TIMECODE_BUILD_WEB "Build the Emscripten web adapter" OFF)
 option(TIMECODE_BUILD_LOCAL_BRIDGE "Build the native local bridge service" OFF)
 
-add_library(timecode_core
+add_library(timecode_core STATIC
   core/src/timecode.cpp
   core/src/ltc.cpp
   core/src/mtc.cpp
@@ -19,7 +21,7 @@ add_library(timecode_core
 add_library(timecode::core ALIAS timecode_core)
 target_include_directories(timecode_core PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/core/include>
-  $<INSTALL_INTERFACE:include>
+  "$<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>"
 )
 target_compile_features(timecode_core PUBLIC cxx_std_20)
 set_target_properties(timecode_core PROPERTIES
@@ -66,7 +68,6 @@ if(TIMECODE_BUILD_WEB)
   add_subdirectory(adapters/web)
 endif()
 
-include(GNUInstallDirs)
 include(CMakePackageConfigHelpers)
 configure_package_config_file(
   cmake/timecodeConfig.cmake.in
@@ -76,7 +77,7 @@ configure_package_config_file(
 write_basic_package_version_file(
   ${CMAKE_CURRENT_BINARY_DIR}/timecodeConfigVersion.cmake
   VERSION ${PROJECT_VERSION}
-  COMPATIBILITY SameMajorVersion
+  COMPATIBILITY SameMinorVersion
 )
 install(TARGETS timecode_core EXPORT timecodeTargets
   ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
